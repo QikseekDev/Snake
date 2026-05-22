@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Advanced Perfect Snake AI</title>
+<style>
+:root{
+    --bg:#0a0f1a;
+    --panel:#111827cc;
+    --panel-solid:#111827;
+    --border:#2a3955;
+    --text:#f3f4f6;
+    --muted:#94a3b8;
+    --accent:#22c55e;
+    --danger:#ef4444;
+    --warning:#f59e0b;
+    --glow:0 0 20px rgba(34,197,94,.4);
+}
+*{box-sizing:border-box;font-family:Inter,system-ui,sans-serif;}
+html,body{width:100%;height:100%;}
+body{
+    margin:0;
+    background:linear-gradient(135deg,#050816,#0f172a);
+    color:var(--text);
+    overflow:hidden;
+}
+#app{
+    display:grid;
+    grid-template-columns:320px 1fr;
+    height:100vh;
+}
+#sidebar{
+    background:var(--panel);
+    backdrop-filter:blur(20px);
+    border-right:1px solid var(--border);
+    padding:16px;
+    overflow:auto;
+}
+#sidebar h1{
+    margin:0 0 12px;
+    font-size:26px;
+}
+.section{
+    margin-bottom:18px;
+    background:rgba(255,255,255,.03);
+    border:1px solid rgba(255,255,255,.05);
+    border-radius:16px;
+    padding:12px;
+}
+.section h2{
+    margin:0 0 10px;
+    font-size:16px;
+}
+label{
+    display:block;
+    margin:10px 0 4px;
+    color:var(--muted);
+    font-size:13px;
+}
+input,select,button{
+    width:100%;
+    border:none;
+    border-radius:12px;
+    padding:10px;
+    background:#0f172a;
+    color:white;
+}
+input[type="checkbox"]{
+    width:auto;
+    transform:scale(1.05);
+}
+button{
+    cursor:pointer;
+    background:linear-gradient(135deg,#22c55e,#16a34a);
+    font-weight:700;
+    transition:.2s;
+}
+button:hover{
+    transform:translateY(-1px);
+    box-shadow:var(--glow);
+}
+.toggle{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin:8px 0;
+    gap:12px;
+}
+.toggle span{
+    color:var(--muted);
+    font-size:13px;
+}
+.stats{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+}
+.card{
+    background:#0f172a;
+    padding:10px;
+    border-radius:12px;
+    border:1px solid rgba(255,255,255,.05);
+}
+.card .value{
+    font-size:20px;
+    font-weight:700;
+}
+#main{
+    position:relative;
+    overflow:hidden;
+}
+canvas{
+    width:100%;
+    height:100%;
+    display:block;
+    touch-action:none;
+}
+#overlay{
+    position:absolute;
+    top:10px;
+    right:10px;
+    background:rgba(15,23,42,.75);
+    backdrop-filter:blur(12px);
+    border:1px solid rgba(255,255,255,.05);
+    padding:10px;
+    border-radius:16px;
+    font-size:13px;
+    max-width:340px;
+    line-height:1.45;
+}
+#toast{
+    position:absolute;
+    bottom:20px;
+    left:50%;
+    transform:translateX(-50%);
+    background:#111827;
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:10px 16px;
+    opacity:0;
+    pointer-events:none;
+    transition:.25s ease;
+    white-space:nowrap;
+}
+#toast.show{
+    opacity:1;
+}
+@media(max-width:900px){
+    #app{grid-template-columns:1fr;}
+    #sidebar{
+        position:absolute;
+        z-index:10;
+        width:300px;
+        height:100%;
+        transform:translateX(-100%);
+        transition:.3s;
+    }
+    #sidebar.open{transform:translateX(0);}
+}
+</style>
+</head>
+<body>
+<div id="app">
+    <aside id="sidebar">
+        <h1>Perfect Snake AI</h1>
+
+        <div class="section">
+            <h2>Game Settings</h2>
+
+            <label for="gridW">Grid Width</label>
+            <input id="gridW" type="number" value="40" min="4" max="200" step="2" />
+
+            <label for="gridH">Grid Height</label>
+            <input id="gridH" type="number" value="40" min="4" max="200" step="2" />
+
+            <label for="speed">Snake Speed</label>
+            <input id="speed" type="range" min="1" max="120" value="25" />
+
+            <label for="appleCount">Apple Amount</label>
+            <input id="appleCount" type="number" value="3" min="1" max="50" />
+
+            <label for="cellSize">Cell Size</label>
+            <input id="cellSize" type="range" min="5" max="40" value="18" />
+
+            <label for="aiMode">AI Mode</label>
+            <select id="aiMode">
+                <option>Human</option>
+                <option>Perfect Hamiltonian</option>
+                <option>A*</option>
+                <option>BFS</option>
+                <option>DFS</option>
+                <option>Greedy</option>
+                <option>Wall Follower</option>
+                <option>Survival</option>
+                <option>Hybrid</option>
+                <option>Neural Simulation</option>
+                <option>Random</option>
+            </select>
+
+            <div class="toggle"><span>Show Grid</span><input id="showGrid" type="checkbox" checked /></div>
+            <div class="toggle"><span>Show Hamiltonian</span><input id="showHam" type="checkbox" checked /></div>
+            <div class="toggle"><span>Show AI Paths</span><input id="showPaths" type="checkbox" checked /></div>
+            <div class="toggle"><span>Enable Shortcuts</span><input id="shortcuts" type="checkbox" checked /></div>
+
+            <button id="restartBtn">Restart Game</button>
+        </div>
+
+        <div class="section">
+            <h2>Live Statistics</h2>
+            <div class="stats">
+                <div class="card"><div>Score</div><div class="value" id="score">0</div></div>
+                <div class="card"><div>Length</div><div class="value" id="length">0</div></div>
+                <div class="card"><div>FPS</div><div class="value" id="fps">0</div></div>
+                <div class="card"><div>AI</div><div class="value" id="aiName">-</div></div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>Controls</h2>
+            <p>WASD / Arrows = Move</p>
+            <p>Space = Pause</p>
+            <p>H = Toggle Hamiltonian</p>
+            <p>G = Toggle Grid</p>
+            <p>P = Toggle Paths</p>
+            <p>Shift+S = Toggle Shortcuts</p>
+            <p>T = Tournament Benchmark</p>
+            <p>R = Restart</p>
+        </div>
+    </aside>
+
+    <main id="main">
+        <canvas id="game"></canvas>
+        <div id="overlay"></div>
+        <div id="toast"></div>
+    </main>
+</div>
+
+<script>
+const ui = {
+    gridW: document.getElementById('gridW'),
+    gridH: document.getElementById('gridH'),
+    speed: document.getElementById('speed'),
+    appleCount: document.getElementById('appleCount'),
+    cellSize: document.getElementById('cellSize'),
+    aiMode: document.getElementById('aiMode'),
+    showGrid: document.getElementById('showGrid'),
+    showHam: document.getElementById('showHam'),
+    showPaths: document.getElementById('showPaths'),
+    shortcuts: document.getElementById('shortcuts'),
+    restartBtn: document.getElementById('restartBtn'),
+    score: document.getElementById('score'),
+    length: document.getElementById('length'),
+    fps: document.getElementById('fps'),
+    aiName: document.getElementById('aiName'),
+    canvas: document.getElementById('game'),
+    overlay: document.getElementById('overlay'),
+    toast: document.getElementById('toast'),
+};
+
+const SETTINGS_KEY = 'snake-settings-v3';
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function deepClone(value) {
+    if (typeof structuredClone === 'function') return structuredClone(value);
+    return JSON.parse(JSON.stringify(value));
+}
+
+function loadSettings() {
+    try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+        return null;
+    }
+}
+
+function readSettingsFromUI() {
+    return {
+        gridW: ui.gridW.value,
+        gridH: ui.gridH.value,
+        speed: ui.speed.value,
+        appleCount: ui.appleCount.value,
+        cellSize: ui.cellSize.value,
+        aiMode: ui.aiMode.value,
+        showGrid: ui.showGrid.checked,
+        showHam: ui.showHam.checked,
+        showPaths: ui.showPaths.checked,
+        shortcuts: ui.shortcuts.checked,
+    };
+}
+
+function saveSettings() {
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(readSettingsFromUI()));
+    } catch {
+        // ignore storage failures
+    }
+}
+
+function keyOf(x, y) {
+    return `${x},${y}`;
+}
+
+function nearestFoodDistance(x, y, food) {
+    if (!food || food.length === 0) return Infinity;
+    let best = Infinity;
+    for (const f of food) {
+        const d = Math.abs(f.x - x) + Math.abs(f.y - y);
+        if (d < best) best = d;
+    }
+    return best;
+}
+
+class Deque {
+    constructor() {
+        this.items = [];
+    }
+    pushFront(v) { this.items.unshift(v); }
+    pushBack(v) { this.items.push(v); }
+    popFront() { return this.items.shift(); }
+    popBack() { return this.items.pop(); }
+    get length() { return this.items.length; }
+}
+
+class HamiltonianGenerator {
+    constructor(cols, rows) {
+        this.cols = cols;
+        this.rows = rows;
+        this.path = [];
+        this.orderMap = new Map();
+    }
+
+    generate() {
+        this.path = [];
+        this.orderMap.clear();
+
+        for (let y = 0; y < this.rows; y++) {
+            if (y % 2 === 0) {
+                for (let x = 0; x < this.cols; x++) this.path.push({ x, y });
+            } else {
+                for (let x = this.cols - 1; x >= 0; x--) this.path.push({ x, y });
+            }
+        }
+
+        for (let i = 0; i < this.path.length; i++) {
+            const p = this.path[i];
+            this.orderMap.set(keyOf(p.x, p.y), i);
+        }
+        return this.path;
+    }
+
+    next(pos) {
+        const idx = this.orderMap.get(keyOf(pos.x, pos.y));
+        if (idx == null || this.path.length === 0) return null;
+        return this.path[(idx + 1) % this.path.length];
+    }
+
+    distance(a, b) {
+        const ai = this.orderMap.get(keyOf(a.x, a.y));
+        const bi = this.orderMap.get(keyOf(b.x, b.y));
+        if (ai == null || bi == null) return Infinity;
+        return bi >= ai ? bi - ai : this.path.length - ai + bi;
+    }
+}
+
+class Snake {
+    constructor(game) {
+        this.game = game;
+        this.body = new Deque();
+        this.dir = { x: 1, y: 0 };
+        this.alive = true;
+        this.grow = 0;
+
+        const minDim = Math.max(3, Math.min(game.cols, game.rows));
+        const startLength = clamp(Math.min(8, minDim), 3, Math.max(3, game.cols));
+        const headX = Math.min(game.cols - 1, Math.max(startLength - 1, Math.floor(game.cols / 2)));
+        const headY = clamp(Math.floor(game.rows / 2), 0, game.rows - 1);
+        const startX = Math.max(0, headX - startLength + 1);
+
+        for (let i = 0; i < startLength; i++) {
+            this.body.pushBack({ x: startX + i, y: headY });
+        }
+    }
+
+    head() {
+        return this.body.items[0];
+    }
+
+    contains(x, y) {
+        return this.body.items.some(p => p.x === x && p.y === y);
+    }
+
+    move(next) {
+        if (!next) {
+            this.alive = false;
+            return;
+        }
+
+        this.body.pushFront({ x: next.x, y: next.y });
+
+        const foodIndex = this.game.food.findIndex(f => f.x === next.x && f.y === next.y);
+        if (foodIndex !== -1) {
+            this.grow += 2;
+            this.game.score += 1;
+            this.game.food.splice(foodIndex, 1);
+            this.game.spawnFood(1);
+        }
+
+        if (this.grow > 0) {
+            this.grow--;
+        } else {
+            this.body.popBack();
+        }
+
+        const h = this.head();
+        if (h.x < 0 || h.y < 0 || h.x >= this.game.cols || h.y >= this.game.rows) {
+            this.alive = false;
+            return;
+        }
+
+        for (let i = 1; i < this.body.items.length; i++) {
+            const p = this.body.items[i];
+            if (p.x === h.x && p.y === h.y) {
+                this.alive = false;
+                return;
+            }
+        }
+    }
+}
+
+class BaseAI {
+    constructor(game) {
+        this.game = game;
+    }
+    nextMove() {
+        return null;
+    }
+}
+
+function searchRoute(game, mode = 'bfs') {
+    const start = game.snake.head();
+    const startKey = keyOf(start.x, start.y);
+    const targets = new Set(game.food.map(f => keyOf(f.x, f.y)));
+    if (targets.size === 0) return null;
+
+    const blocked = new Set();
+    const body = game.snake.body.items;
+    for (let i = 0; i < Math.max(0, body.length - 1); i++) {
+        blocked.add(keyOf(body[i].x, body[i].y));
+    }
+
+    const open = [{ x: start.x, y: start.y, g: 0, f: 0 }];
+    const parent = new Map();
+    const seen = new Set([startKey]);
+
+    while (open.length) {
+        let idx = 0;
+        if (mode === 'astar') {
+            for (let i = 1; i < open.length; i++) {
+                if (open[i].f < open[idx].f) idx = i;
+            }
+        } else if (mode === 'dfs') {
+            idx = open.length - 1;
+        }
+        const cur = open.splice(idx, 1)[0];
+        const curKey = keyOf(cur.x, cur.y);
+
+        if (curKey !== startKey && targets.has(curKey)) {
+            const path = [{ x: cur.x, y: cur.y }];
+            let trace = curKey;
+            while (parent.has(trace)) {
+                const prev = parent.get(trace);
+                const [px, py] = prev.split(',').map(Number);
+                path.push({ x: px, y: py });
+                trace = prev;
+                if (trace === startKey) break;
+            }
+            path.reverse();
+            return path.slice(1);
+        }
+
+        for (const n of game.neighbors({ x: cur.x, y: cur.y })) {
+            const nk = keyOf(n.x, n.y);
+            if (seen.has(nk)) continue;
+            if (blocked.has(nk) && !targets.has(nk)) continue;
+
+            seen.add(nk);
+            parent.set(nk, curKey);
+            const g = cur.g + 1;
+            const h = nearestFoodDistance(n.x, n.y, game.food);
+            open.push({ x: n.x, y: n.y, g, f: g + h });
+        }
+    }
+
+    return null;
+}
+
+class HamiltonianAI extends BaseAI {
+    nextMove() {
+        const head = this.game.snake.head();
+        const normal = this.game.ham.next(head);
+        if (!this.game.shortcutsEnabled || !normal) return normal;
+
+        const safeNeighbors = this.game.neighbors(head).filter(n => this.game.isSafeMove(n, true));
+        if (!safeNeighbors.length) return normal;
+
+        let best = normal;
+        let bestDist = nearestFoodDistance(normal.x, normal.y, this.game.food);
+
+        for (const n of safeNeighbors) {
+            const d = nearestFoodDistance(n.x, n.y, this.game.food);
+            if (d < bestDist) {
+                bestDist = d;
+                best = n;
+            }
+        }
+
+        return best;
+    }
+}
+
+class RandomAI extends BaseAI {
+    nextMove() {
+        const head = this.game.snake.head();
+        const moves = this.game.neighbors(head).filter(n => this.game.isSafeMove(n, true));
+        return moves.length ? moves[Math.floor(Math.random() * moves.length)] : null;
+    }
+}
+
+class GreedyAI extends BaseAI {
+    nextMove() {
+        const head = this.game.snake.head();
+        const food = this.game.closestFood(head);
+        if (!food) return this.game.getFallbackMove();
+
+        let best = null;
+        let bestD = Infinity;
+        for (const n of this.game.neighbors(head)) {
+            if (!this.game.isSafeMove(n, true)) continue;
+            const d = Math.abs(food.x - n.x) + Math.abs(food.y - n.y);
+            if (d < bestD) {
+                bestD = d;
+                best = n;
+            }
+        }
+
+        return best || this.game.getFallbackMove();
+    }
+}
+
+class BFSAI extends BaseAI {
+    nextMove() {
+        const path = searchRoute(this.game, 'bfs');
+        return path && path[0] ? path[0] : this.game.getFallbackMove();
+    }
+}
+
+class DFSAI extends BaseAI {
+    nextMove() {
+        const path = searchRoute(this.game, 'dfs');
+        return path && path[0] ? path[0] : this.game.getFallbackMove();
+    }
+}
+
+class AStarAI extends BaseAI {
+    nextMove() {
+        const path = searchRoute(this.game, 'astar');
+        return path && path[0] ? path[0] : this.game.getFallbackMove();
+    }
+}
+
+class WallFollowerAI extends BaseAI {
+    nextMove() {
+        const head = this.game.snake.head();
+        const dir = this.game.snake.dir || { x: 1, y: 0 };
+
+        const left = { x: -dir.y, y: dir.x };
+        const right = { x: dir.y, y: -dir.x };
+        const straight = { x: dir.x, y: dir.y };
+        const back = { x: -dir.x, y: -dir.y };
+
+        const candidates = [
+            { x: head.x + left.x, y: head.y + left.y },
+            { x: head.x + straight.x, y: head.y + straight.y },
+            { x: head.x + right.x, y: head.y + right.y },
+            { x: head.x + back.x, y: head.y + back.y },
+        ];
+
+        for (const c of candidates) {
+            if (this.game.isSafeMove(c, true)) return c;
+        }
+        return this.game.getFallbackMove();
+    }
+}
+
+class NeuralAI extends BaseAI {
+    scoreMove(n) {
+        const food = this.game.closestFood(n);
+        if (!food) return -999;
+
+        const dist = Math.abs(food.x - n.x) + Math.abs(food.y - n.y);
+        let score = 0;
+        score -= dist * 2;
+
+        if (n.x === 0 || n.y === 0 || n.x === this.game.cols - 1 || n.y === this.game.rows - 1) {
+            score -= 4;
+        }
+
+        const free = this.game.neighbors(n).filter(v => this.game.isSafeMove(v, true)).length;
+        score += free * 5;
+
+        return score;
+    }
+
+    nextMove() {
+        const head = this.game.snake.head();
+        let best = null;
+        let bestScore = -Infinity;
+
+        for (const n of this.game.neighbors(head)) {
+            if (!this.game.isSafeMove(n, true)) continue;
+            const s = this.scoreMove(n);
+            if (s > bestScore) {
+                bestScore = s;
+                best = n;
+            }
+        }
+
+        return best || this.game.getFallbackMove();
+    }
+}
+
+class SurvivalAI extends BaseAI {
+    floodFill(start) {
+        const q = [start];
+        const visited = new Set();
+        while (q.length) {
+            const c = q.shift();
+            const k = keyOf(c.x, c.y);
+            if (visited.has(k)) continue;
+            visited.add(k);
+
+            for (const n of this.game.neighbors(c)) {
+                if (this.game.isSafeMove(n, true) && !visited.has(keyOf(n.x, n.y))) {
+                    q.push(n);
+                }
+            }
+        }
+        return visited.size;
+    }
+
+    nextMove() {
+        const head = this.game.snake.head();
+        let best = null;
+        let bestArea = -1;
+
+        for (const n of this.game.neighbors(head)) {
+            if (!this.game.isSafeMove(n, true)) continue;
+            const area = this.floodFill(n);
+            if (area > bestArea) {
+                bestArea = area;
+                best = n;
+            }
+        }
+
+        return best || this.game.getFallbackMove();
+    }
+}
+
+class HybridAI extends BaseAI {
+    constructor(game) {
+        super(game);
+        this.greedy = new GreedyAI(game);
+        this.safe = new SurvivalAI(game);
+        this.ham = new HamiltonianAI(game);
+    }
+
+    nextMove() {
+        const fill = this.game.snake.body.length / (this.game.cols * this.game.rows);
+
+        if (fill > 0.7) return this.ham.nextMove();
+        if (fill > 0.45) return this.safe.nextMove();
+        return this.greedy.nextMove();
+    }
+}
+
+class ReplaySystem {
+    constructor() {
+        this.frames = [];
+        this.recording = true;
+    }
+
+    clear() {
+        this.frames = [];
+    }
+
+    capture(game) {
+        if (!this.recording) return;
+
+        this.frames.push({
+            snake: deepClone(game.snake.body.items),
+            food: deepClone(game.food),
+            score: game.score,
+            ai: game.aiMode,
+            time: performance.now() - game.startTime,
+        });
+
+        if (this.frames.length > 6000) {
+            this.frames.shift();
+        }
+    }
+}
+
+class HeatmapSystem {
+    constructor(game) {
+        this.game = game;
+        this.map = [];
+    }
+
+    generate() {
+        this.map = [];
+
+        const maxDist = this.game.cols + this.game.rows;
+        for (let y = 0; y < this.game.rows; y++) {
+            const row = [];
+            for (let x = 0; x < this.game.cols; x++) {
+                const d = nearestFoodDistance(x, y, this.game.food);
+                row.push(Number.isFinite(d) ? d : maxDist);
+            }
+            this.map.push(row);
+        }
+    }
+
+    draw(ctx) {
+        if (!ui.showPaths.checked) return;
+
+        for (let y = 0; y < this.map.length; y++) {
+            for (let x = 0; x < this.map[y].length; x++) {
+                const v = this.map[y][x];
+                const alpha = Math.max(0, 0.24 - v * 0.008);
+                if (alpha <= 0) continue;
+                ctx.fillStyle = `rgba(59,130,246,${alpha})`;
+                ctx.fillRect(x * this.game.cell, y * this.game.cell, this.game.cell, this.game.cell);
+            }
+        }
+    }
+}
+
+class TournamentSystem {
+    constructor(game) {
+        this.game = game;
+        this.enabled = false;
+        this.results = [];
+    }
+
+    simulate() {
+        const modes = [
+            'Perfect Hamiltonian',
+            'A*',
+            'BFS',
+            'DFS',
+            'Greedy',
+            'Wall Follower',
+            'Survival',
+            'Hybrid',
+            'Neural Simulation',
+            'Random',
+        ];
+
+        this.results = [];
+        for (const mode of modes) {
+            const sim = this.game.createSimulationState();
+            sim.aiMode = mode;
+            const AIClass = this.game.getAIClass(mode);
+            const ai = AIClass ? new AIClass(sim) : null;
+
+            let steps = 0;
+            const maxSteps = Math.max(200, sim.cols * sim.rows * 6);
+
+            while (sim.snake.alive && steps < maxSteps) {
+                const next = ai ? (ai.nextMove() || sim.getFallbackMove()) : sim.getFallbackMove();
+                if (!next) break;
+                sim.step(next);
+                steps++;
+            }
+
+            this.results.push({
+                ai: mode,
+                score: sim.score,
+                survival: steps,
+                efficiency: (sim.score / Math.max(1, steps)).toFixed(2),
+            });
+        }
+
+        this.results.sort((a, b) => b.score - a.score || b.survival - a.survival);
+    }
+}
+
+class Game {
+    constructor() {
+        this.canvas = ui.canvas;
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
+
+        this.ctx.imageSmoothingEnabled = false;
+        this.canvas.style.touchAction = 'none';
+
+        this.dpr = Math.max(1, window.devicePixelRatio || 1);
+        this.viewW = 0;
+        this.viewH = 0;
+        this.offsetX = 0;
+        this.offsetY = 0;
+
+        this.score = 0;
+        this.paused = false;
+        this.gameOver = false;
+        this.gameOverNotified = false;
+        this.lastTime = performance.now();
+        this.startTime = performance.now();
+        this.acc = 0;
+        this.speed = Number(ui.speed.value) || 25;
+        this.cols = Number(ui.gridW.value) || 40;
+        this.rows = Number(ui.gridH.value) || 40;
+        this.desiredCell = Number(ui.cellSize.value) || 18;
+        this.cell = 18;
+        this.appleTarget = Number(ui.appleCount.value) || 3;
+        this.shortcutsEnabled = ui.shortcuts.checked;
+        this.aiMode = ui.aiMode.value;
+
+        this.initSystems();
+        this.bind();
+        this.setup();
+
+        window.addEventListener('resize', () => this.resize());
+        requestAnimationFrame(t => this.loop(t));
+    }
+
+    initSystems() {
+        this.replay = new ReplaySystem();
+        this.heatmap = new HeatmapSystem(this);
+        this.tournament = new TournamentSystem(this);
+    }
+
+    getAIClass(mode) {
+        switch (mode) {
+            case 'Human': return null;
+            case 'Perfect Hamiltonian': return HamiltonianAI;
+            case 'A*': return AStarAI;
+            case 'BFS': return BFSAI;
+            case 'DFS': return DFSAI;
+            case 'Greedy': return GreedyAI;
+            case 'Wall Follower': return WallFollowerAI;
+            case 'Survival': return SurvivalAI;
+            case 'Hybrid': return HybridAI;
+            case 'Neural Simulation': return NeuralAI;
+            case 'Random': return RandomAI;
+            default: return HamiltonianAI;
+        }
+    }
+
+    createAI(mode, context = this) {
+        const AIClass = this.getAIClass(mode);
+        return AIClass ? new AIClass(context) : null;
+    }
+
+    resize() {
+        const sidebarWidth = window.innerWidth > 900 ? 320 : 0;
+        this.viewW = Math.max(240, window.innerWidth - sidebarWidth);
+        this.viewH = Math.max(240, window.innerHeight);
+
+        this.canvas.style.width = `${this.viewW}px`;
+        this.canvas.style.height = `${this.viewH}px`;
+        this.canvas.width = Math.floor(this.viewW * this.dpr);
+        this.canvas.height = Math.floor(this.viewH * this.dpr);
+
+        this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+        if (this.cols && this.rows) {
+            const fitCell = Math.max(
+                4,
+                Math.floor(Math.min((this.viewW - 40) / this.cols, (this.viewH - 40) / this.rows))
+            );
+            this.cell = Math.max(4, Math.min(this.desiredCell, fitCell));
+        }
+    }
+
+    setup() {
+        this.cols = clamp(parseInt(ui.gridW.value, 10) || 40, 4, 200);
+        this.rows = clamp(parseInt(ui.gridH.value, 10) || 40, 4, 200);
+        this.speed = clamp(parseInt(ui.speed.value, 10) || 25, 1, 120);
+        this.appleTarget = clamp(parseInt(ui.appleCount.value, 10) || 3, 1, 50);
+        this.desiredCell = clamp(parseInt(ui.cellSize.value, 10) || 18, 5, 40);
+        this.shortcutsEnabled = ui.shortcuts.checked;
+        this.aiMode = ui.aiMode.value;
+
+        this.paused = false;
+        this.gameOver = false;
+        this.gameOverNotified = false;
+        this.score = 0;
+        this.acc = 0;
+        this.startTime = performance.now();
+        this.lastTime = performance.now();
+
+        this.resize();
+
+        this.ham = new HamiltonianGenerator(this.cols, this.rows);
+        this.ham.generate();
+
+        this.snake = new Snake(this);
+        this.food = [];
+        this.spawnFood(this.appleTarget);
+
+        this.ai = this.createAI(this.aiMode, this);
+
+        this.replay.clear();
+        this.tournament.results = [];
+        this.heatmap.generate();
+        this.updateHud();
+        this.drawOverlay();
+    }
+
+    restart() {
+        this.setup();
+        this.toast('Game restarted');
+    }
+
+    bind() {
+        ui.restartBtn.addEventListener('click', () => this.restart());
+
+        ui.speed.addEventListener('input', () => {
+            this.speed = clamp(parseInt(ui.speed.value, 10) || 25, 1, 120);
+            saveSettings();
+        });
+
+        ui.aiMode.addEventListener('change', () => {
+            this.aiMode = ui.aiMode.value;
+            this.ai = this.createAI(this.aiMode, this);
+            saveSettings();
+        });
+
+        ui.showGrid.addEventListener('change', saveSettings);
+        ui.showHam.addEventListener('change', saveSettings);
+        ui.showPaths.addEventListener('change', saveSettings);
+        ui.shortcuts.addEventListener('change', () => {
+            this.shortcutsEnabled = ui.shortcuts.checked;
+            saveSettings();
+        });
+
+        const restartOnChange = () => {
+            saveSettings();
+            this.restart();
+        };
+
+        ui.gridW.addEventListener('change', restartOnChange);
+        ui.gridH.addEventListener('change', restartOnChange);
+        ui.cellSize.addEventListener('change', restartOnChange);
+        ui.appleCount.addEventListener('change', restartOnChange);
+
+        window.addEventListener('keydown', (e) => {
+            const target = e.target;
+            if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+                return;
+            }
+
+            const key = e.key.toLowerCase();
+
+            if (e.code === 'Space' || key === ' ') {
+                e.preventDefault();
+                this.paused = !this.paused;
+                this.toast(this.paused ? 'Paused' : 'Resumed', 900);
+                return;
+            }
+
+            if (key === 'r') {
+                e.preventDefault();
+                this.restart();
+                return;
+            }
+
+            if (key === 'g') {
+                e.preventDefault();
+                ui.showGrid.checked = !ui.showGrid.checked;
+                saveSettings();
+                return;
+            }
+
+            if (key === 'h') {
+                e.preventDefault();
+                ui.showHam.checked = !ui.showHam.checked;
+                saveSettings();
+                return;
+            }
+
+            if (key === 'p') {
+                e.preventDefault();
+                ui.showPaths.checked = !ui.showPaths.checked;
+                saveSettings();
+                return;
+            }
+
+            if (key === 's' && e.shiftKey) {
+                e.preventDefault();
+                ui.shortcuts.checked = !ui.shortcuts.checked;
+                this.shortcutsEnabled = ui.shortcuts.checked;
+                saveSettings();
+                return;
+            }
+
+            if (key === 't') {
+                e.preventDefault();
+                this.tournament.simulate();
+                console.table(this.tournament.results);
+                this.toast('Tournament benchmark complete', 1200);
+                return;
+            }
+
+            if (this.aiMode === 'Human') {
+                let dir = null;
+                if (e.code === 'ArrowUp' || key === 'w') dir = { x: 0, y: -1 };
+                if (e.code === 'ArrowDown' || key === 's') dir = { x: 0, y: 1 };
+                if (e.code === 'ArrowLeft' || key === 'a') dir = { x: -1, y: 0 };
+                if (e.code === 'ArrowRight' || key === 'd') dir = { x: 1, y: 0 };
+                if (dir) {
+                    e.preventDefault();
+                    this.setDirection(dir);
+                }
+            }
+        });
+
+        let swipeStart = null;
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+            swipeStart = { x: e.clientX, y: e.clientY };
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (!swipeStart) return;
+
+            const dx = e.clientX - swipeStart.x;
+            const dy = e.clientY - swipeStart.y;
+            swipeStart = null;
+
+            if (Math.abs(dx) < 18 && Math.abs(dy) < 18) return;
+
+            const dir = Math.abs(dx) > Math.abs(dy)
+                ? (dx > 0 ? { x: 1, y: 0 } : { x: -1, y: 0 })
+                : (dy > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 });
+
+            if (this.aiMode === 'Human') {
+                this.setDirection(dir);
+            }
+        });
+
+        this.canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        window.addEventListener('beforeunload', saveSettings);
+    }
+
+    setDirection(dir) {
+        const current = this.snake.dir;
+        const opposite = current.x === -dir.x && current.y === -dir.y;
+        if (opposite && this.snake.body.length > 1) return;
+        this.snake.dir = { x: dir.x, y: dir.y };
+    }
+
+    spawnFood(amount = 1) {
+        let attempts = 0;
+        let remaining = amount;
+
+        while (remaining > 0 && attempts < amount * 500 + 500) {
+            attempts++;
+
+            if (this.food.length + this.snake.body.length >= this.cols * this.rows) {
+                break;
+            }
+
+            const x = Math.floor(Math.random() * this.cols);
+            const y = Math.floor(Math.random() * this.rows);
+
+            if (this.isOccupied(x, y, false)) continue;
+            if (this.food.some(f => f.x === x && f.y === y)) continue;
+
+            this.food.push({ x, y });
+            remaining--;
+        }
+    }
+
+    neighbors(pos) {
+        return [
+            { x: pos.x + 1, y: pos.y },
+            { x: pos.x - 1, y: pos.y },
+            { x: pos.x, y: pos.y + 1 },
+            { x: pos.x, y: pos.y - 1 },
+        ].filter(n => n.x >= 0 && n.y >= 0 && n.x < this.cols && n.y < this.rows);
+    }
+
+    isOccupied(x, y, ignoreTail = false) {
+        const items = this.snake.body.items;
+        const limit = ignoreTail ? Math.max(0, items.length - 1) : items.length;
+        for (let i = 0; i < limit; i++) {
+            const p = items[i];
+            if (p.x === x && p.y === y) return true;
+        }
+        return false;
+    }
+
+    isSafeMove(n, ignoreTail = true) {
+        if (!n) return false;
+        if (n.x < 0 || n.y < 0 || n.x >= this.cols || n.y >= this.rows) return false;
+        return !this.isOccupied(n.x, n.y, ignoreTail);
+    }
+
+    closestFood(pos) {
+        let best = null;
+        let bestD = Infinity;
+        for (const f of this.food) {
+            const d = Math.abs(f.x - pos.x) + Math.abs(f.y - pos.y);
+            if (d < bestD) {
+                best = f;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    getFallbackMove() {
+        const head = this.snake.head();
+        const options = this.neighbors(head).filter(n => this.isSafeMove(n, true));
+        if (!options.length) return null;
+
+        const current = this.snake.dir || { x: 1, y: 0 };
+        const preferred = options.find(n => (n.x - head.x === current.x) && (n.y - head.y === current.y));
+        return preferred || options[0];
+    }
+
+    createSimulationState() {
+        const sim = {
+            cols: this.cols,
+            rows: this.rows,
+            cell: this.cell,
+            ham: this.ham,
+            shortcutsEnabled: this.shortcutsEnabled,
+            food: deepClone(this.food),
+            score: this.score,
+            appleTarget: this.appleTarget,
+            aiMode: this.aiMode,
+        };
+
+        sim.snake = {
+            body: { items: deepClone(this.snake.body.items) },
+            dir: { ...this.snake.dir },
+            grow: this.snake.grow,
+            alive: true,
+            head() {
+                return this.body.items[0];
+            },
+            contains(x, y) {
+                return this.body.items.some(p => p.x === x && p.y === y);
+            },
+        };
+
+        sim.neighbors = (pos) => [
+            { x: pos.x + 1, y: pos.y },
+            { x: pos.x - 1, y: pos.y },
+            { x: pos.x, y: pos.y + 1 },
+            { x: pos.x, y: pos.y - 1 },
+        ].filter(n => n.x >= 0 && n.y >= 0 && n.x < sim.cols && n.y < sim.rows);
+
+        sim.isOccupied = (x, y, ignoreTail = false) => {
+            const items = sim.snake.body.items;
+            const limit = ignoreTail ? Math.max(0, items.length - 1) : items.length;
+            for (let i = 0; i < limit; i++) {
+                const p = items[i];
+                if (p.x === x && p.y === y) return true;
+            }
+            return false;
+        };
+
+        sim.isSafeMove = (n, ignoreTail = true) => {
+            if (!n) return false;
+            if (n.x < 0 || n.y < 0 || n.x >= sim.cols || n.y >= sim.rows) return false;
+            return !sim.isOccupied(n.x, n.y, ignoreTail);
+        };
+
+        sim.closestFood = (pos) => {
+            let best = null;
+            let bestD = Infinity;
+            for (const f of sim.food) {
+                const d = Math.abs(f.x - pos.x) + Math.abs(f.y - pos.y);
+                if (d < bestD) {
+                    best = f;
+                    bestD = d;
+                }
+            }
+            return best;
+        };
+
+        sim.getFallbackMove = () => {
+            const head = sim.snake.head();
+            const options = sim.neighbors(head).filter(n => sim.isSafeMove(n, true));
+            if (!options.length) return null;
+            const current = sim.snake.dir || { x: 1, y: 0 };
+            const preferred = options.find(n => (n.x - head.x === current.x) && (n.y - head.y === current.y));
+            return preferred || options[0];
+        };
+
+        sim.spawnFood = (amount = 1) => {
+            let attempts = 0;
+            let remaining = amount;
+            while (remaining > 0 && attempts < amount * 500 + 500) {
+                attempts++;
+                if (sim.food.length + sim.snake.body.items.length >= sim.cols * sim.rows) break;
+
+                const x = Math.floor(Math.random() * sim.cols);
+                const y = Math.floor(Math.random() * sim.rows);
+
+                if (sim.isOccupied(x, y, false)) continue;
+                if (sim.food.some(f => f.x === x && f.y === y)) continue;
+
+                sim.food.push({ x, y });
+                remaining--;
+            }
+        };
+
+        sim.step = (next) => {
+            if (!next) {
+                sim.snake.alive = false;
+                return;
+            }
+
+            sim.snake.body.items.unshift({ x: next.x, y: next.y });
+
+            const foodIndex = sim.food.findIndex(f => f.x === next.x && f.y === next.y);
+            if (foodIndex !== -1) {
+                sim.snake.grow += 2;
+                sim.score += 1;
+                sim.food.splice(foodIndex, 1);
+                sim.spawnFood(1);
+            }
+
+            if (sim.snake.grow > 0) {
+                sim.snake.grow--;
+            } else {
+                sim.snake.body.items.pop();
+            }
+
+            const h = sim.snake.head();
+            if (h.x < 0 || h.y < 0 || h.x >= sim.cols || h.y >= sim.rows) {
+                sim.snake.alive = false;
+                return;
+            }
+
+            for (let i = 1; i < sim.snake.body.items.length; i++) {
+                const p = sim.snake.body.items[i];
+                if (p.x === h.x && p.y === h.y) {
+                    sim.snake.alive = false;
+                    return;
+                }
+            }
+        };
+
+        return sim;
+    }
+
+    predictPath(maxSteps = 18) {
+        if (this.aiMode === 'Human') return [];
+
+        const sim = this.createSimulationState();
+        const AIClass = this.getAIClass(this.aiMode);
+        if (!AIClass) return [];
+
+        const ai = new AIClass(sim);
+        const segments = [];
+
+        for (let i = 0; i < maxSteps && sim.snake.alive; i++) {
+            const head = sim.snake.head();
+            const next = ai.nextMove() || sim.getFallbackMove();
+            if (!next) break;
+
+            segments.push({
+                from: { x: head.x, y: head.y },
+                to: { x: next.x, y: next.y },
+            });
+
+            sim.step(next);
+        }
+
+        return segments;
+    }
+
+    update() {
+        if (this.paused || !this.snake.alive) {
+            if (!this.snake.alive && !this.gameOverNotified) {
+                this.gameOverNotified = true;
+                this.toast('Game Over', 1200);
+            }
+            this.updateHud();
+            return;
+        }
+
+        let next = null;
+
+        if (this.aiMode === 'Human') {
+            const h = this.snake.head();
+            next = { x: h.x + this.snake.dir.x, y: h.y + this.snake.dir.y };
+        } else {
+            next = this.ai ? this.ai.nextMove() : this.getFallbackMove();
+            if (!next || !this.isSafeMove(next, true)) {
+                next = this.getFallbackMove();
+            }
+        }
+
+        this.snake.move(next);
+
+        this.replay.capture(this);
+        this.heatmap.generate();
+
+        if (!this.snake.alive && !this.gameOverNotified) {
+            this.gameOverNotified = true;
+            this.toast('Game Over', 1200);
+        }
+
+        this.updateHud();
+    }
+
+    updateHud() {
+        ui.score.textContent = String(this.score);
+        ui.length.textContent = String(this.snake.body.length);
+        ui.aiName.textContent = this.aiMode;
+    }
+
+    drawGrid() {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,.05)';
+        ctx.lineWidth = 1;
+
+        for (let x = 0; x <= this.cols; x++) {
+            ctx.beginPath();
+            ctx.moveTo(x * this.cell, 0);
+            ctx.lineTo(x * this.cell, this.rows * this.cell);
+            ctx.stroke();
+        }
+
+        for (let y = 0; y <= this.rows; y++) {
+            ctx.beginPath();
+            ctx.moveTo(0, y * this.cell);
+            ctx.lineTo(this.cols * this.cell, y * this.cell);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    drawHam() {
+        const ctx = this.ctx;
+        if (!this.ham || !this.ham.path.length) return;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(34,197,94,.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+
+        for (let i = 0; i < this.ham.path.length; i++) {
+            const p = this.ham.path[i];
+            const px = p.x * this.cell + this.cell / 2;
+            const py = p.y * this.cell + this.cell / 2;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    drawFood() {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = 'rgba(239,68,68,.9)';
+        ctx.fillStyle = '#ef4444';
+
+        for (const f of this.food) {
+            ctx.beginPath();
+            ctx.arc(
+                f.x * this.cell + this.cell / 2,
+                f.y * this.cell + this.cell / 2,
+                this.cell * 0.35,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+
+    drawSnake() {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = 'rgba(34,197,94,.8)';
+
+        const len = this.snake.body.items.length || 1;
+        for (let i = 0; i < len; i++) {
+            const p = this.snake.body.items[i];
+            const t = i / Math.max(1, len - 1);
+            ctx.fillStyle = `rgb(${40 + t * 40}, ${220 - t * 120}, 90)`;
+            ctx.fillRect(
+                p.x * this.cell + 2,
+                p.y * this.cell + 2,
+                this.cell - 4,
+                this.cell - 4
+            );
+        }
+
+        ctx.restore();
+    }
+
+    drawMinimap() {
+        const ctx = this.ctx;
+        const size = 160;
+        const x = this.viewW - size - 20;
+        const y = this.viewH - size - 20;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(15,23,42,.9)';
+        ctx.fillRect(x, y, size, size);
+        ctx.strokeStyle = 'rgba(255,255,255,.08)';
+        ctx.strokeRect(x, y, size, size);
+
+        const sx = size / this.cols;
+        const sy = size / this.rows;
+
+        ctx.fillStyle = '#22c55e';
+        for (const p of this.snake.body.items) {
+            ctx.fillRect(x + p.x * sx, y + p.y * sy, Math.max(1, sx), Math.max(1, sy));
+        }
+
+        ctx.fillStyle = '#ef4444';
+        for (const f of this.food) {
+            ctx.fillRect(x + f.x * sx, y + f.y * sy, Math.max(1, sx), Math.max(1, sy));
+        }
+
+        ctx.restore();
+    }
+
+    drawPathPrediction() {
+        if (!ui.showPaths.checked || this.aiMode === 'Human') return;
+
+        const segments = this.predictPath(18);
+        if (!segments.length) return;
+
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.translate(this.offsetX, this.offsetY);
+        ctx.strokeStyle = 'rgba(255,255,255,.65)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+
+        for (const seg of segments) {
+            const x1 = seg.from.x * this.cell + this.cell / 2;
+            const y1 = seg.from.y * this.cell + this.cell / 2;
+            const x2 = seg.to.x * this.cell + this.cell / 2;
+            const y2 = seg.to.y * this.cell + this.cell / 2;
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+        }
+
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    drawOverlay() {
+        const elapsed = Math.max(0.001, (performance.now() - this.startTime) / 1000);
+        const benchmark = (this.score / elapsed).toFixed(2);
+        const topResult = this.tournament.results.length ? this.tournament.results[0] : null;
+
+        ui.overlay.innerHTML = `
+            <div style="font-size:16px;font-weight:700;margin-bottom:8px;">Advanced Snake AI</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;">
+                <div><b>AI:</b> ${this.aiMode}</div>
+                <div><b>Grid:</b> ${this.cols}x${this.rows}</div>
+                <div><b>Shortcuts:</b> ${this.shortcutsEnabled}</div>
+                <div><b>Snake Alive:</b> ${this.snake.alive}</div>
+                <div><b>Apples:</b> ${this.food.length}</div>
+                <div><b>Canvas:</b> ${this.viewW}x${this.viewH}</div>
+                <div><b>Benchmark:</b> ${benchmark}/s</div>
+                <div><b>Replay:</b> ${this.replay.frames.length}</div>
+            </div>
+            ${topResult ? `
+                <div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);">
+                    <b>Tournament Leader:</b> ${topResult.ai}<br>
+                    <b>Score:</b> ${topResult.score}<br>
+                    <b>Survival:</b> ${topResult.survival}<br>
+                    <b>Efficiency:</b> ${topResult.efficiency}
+                </div>
+            ` : ''}
+            ${this.paused ? `<div style="margin-top:8px;color:#f59e0b;font-weight:700;">Paused</div>` : ''}
+            ${!this.snake.alive ? `<div style="margin-top:8px;color:#ef4444;font-weight:700;">Game Over</div>` : ''}
+        `;
+    }
+
+    draw() {
+        const ctx = this.ctx;
+        ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        ctx.clearRect(0, 0, this.viewW, this.viewH);
+        ctx.fillStyle = '#020817';
+        ctx.fillRect(0, 0, this.viewW, this.viewH);
+
+        const boardWidth = this.cols * this.cell;
+        const boardHeight = this.rows * this.cell;
+
+        this.offsetX = Math.max(20, (this.viewW - boardWidth) / 2);
+        this.offsetY = Math.max(20, (this.viewH - boardHeight) / 2);
+
+        ctx.save();
+        ctx.translate(this.offsetX, this.offsetY);
+
+        if (ui.showGrid.checked) this.drawGrid();
+        if (ui.showHam.checked) this.drawHam();
+
+        this.heatmap.draw(ctx);
+        this.drawFood();
+        this.drawSnake();
+
+        ctx.restore();
+
+        this.drawPathPrediction();
+        this.drawMinimap();
+        this.drawOverlay();
+    }
+
+    loop(t) {
+        const dt = Math.min((t - this.lastTime) / 1000, 0.25);
+        this.lastTime = t;
+        this.acc += dt;
+
+        ui.fps.textContent = String(Math.max(0, Math.round(1 / Math.max(dt, 0.0001))));
+
+        const step = 1 / this.speed;
+        let iterations = 0;
+        while (this.acc >= step && iterations < 5) {
+            this.update();
+            this.acc -= step;
+            iterations++;
+        }
+
+        this.draw();
+        requestAnimationFrame(tt => this.loop(tt));
+    }
+
+    toast(message, duration = 1000) {
+        ui.toast.textContent = message;
+        ui.toast.classList.add('show');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+            ui.toast.classList.remove('show');
+        }, duration);
+    }
+}
+
+const saved = loadSettings();
+if (saved) {
+    if (saved.gridW != null) ui.gridW.value = saved.gridW;
+    if (saved.gridH != null) ui.gridH.value = saved.gridH;
+    if (saved.speed != null) ui.speed.value = saved.speed;
+    if (saved.appleCount != null) ui.appleCount.value = saved.appleCount;
+    if (saved.cellSize != null) ui.cellSize.value = saved.cellSize;
+    if (saved.aiMode != null) ui.aiMode.value = saved.aiMode;
+    if (saved.showGrid != null) ui.showGrid.checked = !!saved.showGrid;
+    if (saved.showHam != null) ui.showHam.checked = !!saved.showHam;
+    if (saved.showPaths != null) ui.showPaths.checked = !!saved.showPaths;
+    if (saved.shortcuts != null) ui.shortcuts.checked = !!saved.shortcuts;
+}
+
+document.body.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+const game = new Game();
+
+window.addEventListener('keydown', e => {
+    if (e.key.toLowerCase() === 't' && !e.repeat) {
+        game.tournament.simulate();
+        console.table(game.tournament.results);
+        game.toast('Tournament benchmark complete', 1200);
+    }
+});
+</script>
+</body>
+</html>
